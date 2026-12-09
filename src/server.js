@@ -1,5 +1,6 @@
 import express from 'express';
 import { pathToFileURL } from 'node:url';
+import path from 'node:path';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { requestContext, logger } from './utils/logger.js';
@@ -72,7 +73,8 @@ export async function createApp({ forceMemory = false, disableBackgroundLoops = 
     });
   }
 
-  app.use(express.static('public', { extensions: ['html'], maxAge: env.nodeEnv === 'production' ? '1h' : 0 }));
+  app.use(express.static(path.resolve(process.cwd(), 'public'), { extensions: ['html'], maxAge: env.nodeEnv === 'production' ? '1h' : 0 }));
+  app.get('/', (_req, res) => res.sendFile(path.resolve(process.cwd(), 'public', 'index.html')));
 
   app.get('/healthz', (_req, res) => res.json({ status: 'ok', timestamp: new Date().toISOString() }));
   app.get('/readyz', (_req, res) => res.json({ status: 'ready', database: repo.mode, gemini: gemini.isConfigured }));
