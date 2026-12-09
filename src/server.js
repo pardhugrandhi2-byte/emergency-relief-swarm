@@ -10,6 +10,17 @@ import { GeminiClient } from './services/geminiClient.js';
 import { SwarmOrchestrator } from './agents/orchestrator.js';
 import { requestId, validate, errorHandler, requestSchema, scenarioSchema, controlsSchema, routeSchema } from './middleware/validation.js';
 
+let vercelAppPromise;
+
+export default async function vercelHandler(req, res) {
+  vercelAppPromise ||= createApp({
+    forceMemory: !env.googleCloudProject,
+    disableBackgroundLoops: true
+  });
+  const app = await vercelAppPromise;
+  return app(req, res);
+}
+
 export async function createApp({ forceMemory = false, disableBackgroundLoops = env.disableBackgroundLoops } = {}) {
   const repo = await createRepository({ forceMemory });
   const weatherService = new WeatherService({ disableLive: process.env.DISABLE_LIVE_WEATHER === 'true' });
