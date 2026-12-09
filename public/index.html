@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="Relief Swarm coordinates emergency supplies, vehicles, weather risks, and relief routes.">
+  <title>Relief Swarm — Emergency Logistics</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Relief Swarm home">
+      <span class="brand-mark" aria-hidden="true">RS</span>
+      <span><strong>RELIEF SWARM</strong><small>Emergency Operations</small></span>
+    </a>
+    <div class="top-actions">
+      <label class="role-switch">View
+        <select id="roleSelect" aria-label="User role">
+          <option value="coordinator">Coordinator</option>
+          <option value="volunteer">Volunteer</option>
+          <option value="public">Public</option>
+        </select>
+      </label>
+      <label class="language-switch">Language
+        <select id="languageSelect" aria-label="Language">
+          <option value="en">English</option><option value="hi">हिन्दी</option><option value="te">తెలుగు</option>
+        </select>
+      </label>
+      <button id="contrastToggle" class="icon-button" type="button" aria-pressed="false" aria-label="Toggle high contrast" title="High contrast">◐</button>
+      <button id="motionToggle" class="icon-button" type="button" aria-pressed="false" aria-label="Reduce motion" title="Reduce motion">✦</button>
+      <button id="textToggle" class="icon-button" type="button" aria-label="Increase text size">A+</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Primary sections">
+    <button class="tab active" id="tab-dashboard" data-view="dashboard" role="tab" aria-selected="true" aria-controls="dashboardView" tabindex="0" data-i18n="dashboard">Command Dashboard</button>
+    <button class="tab" id="tab-orders" data-view="orders" role="tab" aria-selected="false" aria-controls="ordersView" tabindex="-1" data-i18n="orders">Orders</button>
+    <button class="tab" id="tab-report" data-view="report" role="tab" aria-selected="false" aria-controls="reportView" tabindex="-1" data-i18n="report">Situation Report</button>
+  </nav>
+
+  <main id="main">
+    <section id="dashboardView" class="view active" role="tabpanel" aria-labelledby="tab-dashboard" aria-label="Command dashboard">
+      <div class="stats" aria-label="Operations summary">
+        <article class="stat-card"><span class="stat-icon">↗</span><div><strong id="activeCount">0</strong><small>Active deliveries</small></div></article>
+        <article class="stat-card"><span class="stat-icon">!</span><div><strong id="unmetCount">0</strong><small>Unmet needs</small></div></article>
+        <article class="stat-card"><span class="stat-icon">◆</span><div><strong id="vehicleCount">0</strong><small>Vehicles available</small></div></article>
+        <article class="stat-card"><span class="stat-icon">⚠</span><div><strong id="riskCount">0</strong><small>High-risk zones</small></div></article>
+      </div>
+
+      <div class="dashboard-grid">
+        <section class="panel map-panel" aria-labelledby="mapTitle">
+          <div class="panel-header"><div><p class="eyebrow">Live operations</p><h1 id="mapTitle">Regional command map</h1></div>
+            <div class="map-actions"><button id="listViewToggle" type="button" class="secondary-button" aria-pressed="false">Text / list view</button></div>
+          </div>
+          <div class="map-stage">
+            <svg id="regionMap" viewBox="0 0 900 560" role="img" aria-label="Map of nodes, roads, and vehicles">
+              <g id="roadLayer"></g><g id="routeLayer"></g><g id="nodeLayer"></g><g id="vehicleLayer"></g>
+            </svg>
+            <div id="mapList" class="map-list hidden" aria-live="polite"></div>
+          </div>
+          <div class="legend" aria-label="Map legend">
+            <span><b class="legend-dot normal"></b> Normal</span><span><b class="legend-dot warning"></b> Warning</span><span><b class="legend-dot critical"></b> Critical</span>
+            <span><b class="legend-line open"></b> Open road</span><span><b class="legend-line degraded"></b> Degraded</span><span><b class="legend-line closed"></b> Closed</span>
+          </div>
+        </section>
+
+        <aside class="side-column">
+          <section class="panel" aria-labelledby="requestTitle">
+            <div class="panel-header"><div><p class="eyebrow">Automated dispatch</p><h2 id="requestTitle" data-i18n="request">Request relief</h2></div></div>
+            <form id="reliefForm">
+              <label>Camp<select name="campId" id="campSelect" required></select></label>
+              <div class="form-row"><label>Supply<select name="item" required><option value="water">Water</option><option value="food">Food packs</option><option value="medicine">Medicine</option><option value="blankets">Blankets</option><option value="fuel">Fuel</option></select></label>
+              <label>Quantity<input name="quantity" type="number" min="1" max="10000" value="100" required></label></div>
+              <label>Urgency<select name="urgency" required><option value="critical">Critical</option><option value="high" selected>High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+              <button id="voiceButton" class="secondary-button voice-button" type="button" hidden aria-pressed="false" aria-label="Start voice input for relief request">🎤 Speak request</button>
+              <button class="primary-button" type="submit" data-i18n="start">Start agent swarm</button>
+              <p id="voiceStatus" class="form-status" role="status" aria-live="polite"></p>
+              <p id="requestStatus" class="form-status" aria-live="polite"></p>
+            </form>
+          </section>
+
+          <section class="panel weather-panel" aria-labelledby="weatherTitle">
+            <div class="panel-header"><div><p class="eyebrow">Hazard scan</p><h2 id="weatherTitle">Weather watch</h2></div><span id="scenarioBadge" class="badge">NORMAL</span></div>
+            <div id="weatherList" class="weather-list"></div>
+          </section>
+        </aside>
+      </div>
+
+      <div class="lower-grid">
+        <section class="panel" aria-labelledby="swarmTitle">
+          <div class="panel-header"><div><p class="eyebrow">Coordination</p><h2 id="swarmTitle">Agent swarm</h2></div><span id="liveIndicator" class="live"><i></i> Live</span></div>
+          <div id="agentGrid" class="agent-grid"></div>
+        </section>
+        <section class="panel" aria-labelledby="alertsTitle">
+          <div class="panel-header"><div><p class="eyebrow">Recent</p><h2 id="alertsTitle">Alerts feed</h2></div></div>
+          <div id="alertsFeed" class="alerts-feed" aria-live="polite"></div>
+        </section>
+      </div>
+
+      <section class="panel simulation-panel" aria-labelledby="simulationTitle">
+        <div><p class="eyebrow">Simulation</p><h2 id="simulationTitle">Disaster scenario</h2></div>
+        <div class="scenario-controls">
+          <button type="button" class="scenario-button active" data-scenario="NORMAL">Normal</button>
+          <button type="button" class="scenario-button" data-scenario="HEAVY_RAIN">Heavy rain</button>
+          <button type="button" class="scenario-button" data-scenario="FLOOD">Flood</button>
+        </div>
+        <label>Speed<select id="speedSelect"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select></label>
+        <button id="demoButton" class="primary-button" type="button" data-i18n="demo">Run 60s demo</button>
+      </section>
+    </section>
+
+    <section id="ordersView" class="view" role="tabpanel" aria-labelledby="tab-orders" aria-label="Relief orders">
+      <div class="panel-header page-heading"><div><p class="eyebrow">Mission control</p><h1>Order timeline</h1></div></div>
+      <div id="ordersList" class="orders-list"></div>
+    </section>
+
+    <section id="reportView" class="view" role="tabpanel" aria-labelledby="tab-report" aria-label="Situation report">
+      <div class="panel-header page-heading"><div><p class="eyebrow">Commander briefing</p><h1 data-i18n="report">Situation report</h1></div><button id="readReport" class="secondary-button" type="button">Read aloud</button></div>
+      <article id="reportContent" class="report-content"><p>Loading report…</p></article>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
