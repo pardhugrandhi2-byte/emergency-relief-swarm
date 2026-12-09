@@ -104,7 +104,7 @@ function renderAlerts() {
 function renderOrders() {
   const orders = (state.data?.orders || []).slice().sort((a,b) => b.createdAt.localeCompare(a.createdAt));
   $('#ordersList').innerHTML = orders.map((order) => `<article class="order-card">
-    <div class="order-head"><div><strong>${escapeHtml(order.item)} · ${escapeHtml(order.quantity)} units</strong><small>${escapeHtml(order.campName)}</small></div><span class="order-status">${escapeHtml(order.status)}</span></div>
+    <div class="order-head"><div><strong>${escapeHtml(order.item)} · ${escapeHtml(order.quantity)} units</strong><small>${escapeHtml(order.campName)}${order.splitFromOrderId ? ' · Split shipment' : ''}${order.unfilledQuantity > 0 ? ` · ${escapeHtml(order.unfilledQuantity)} of ${escapeHtml(order.requestedQuantity)} requested units unfilled` : ''}</small></div><span class="order-status">${escapeHtml(order.status)}</span></div>
     <div class="timeline">${(order.timeline || []).map((t) => `<div class="timeline-item"><span>${escapeHtml(t.agent)} — ${escapeHtml(t.status)}</span><small>${escapeHtml(t.detail)}</small></div>`).join('')}</div>
   </article>`).join('') || '<p>No relief orders yet.</p>';
 }
@@ -174,7 +174,13 @@ $('#reliefForm').addEventListener('submit', async (event) => {
   $('#requestStatus').textContent = 'Coordinating agents…';
   try {
     const result = await api('/api/requests', { method:'POST', headers:{ 'idempotency-key': `ui-${Date.now()}` }, body:JSON.stringify(payload) });
-    $('#requestStatus').textContent = `Order created: ${result.order.status}`; toast('Relief request sent to the swarm'); await refresh();
+    const order = result.order;
+    const shortfall = order.unfilledQuantity > 0
+      ? ` Partial fulfillment: ${order.requestedQuantity - order.unfilledQuantity} of ${order.requestedQuantity} units dispatched; ${order.unfilledQuantity} unfilled.`
+      : '';
+    $('#requestStatus').textContent = `Order created: ${order.status}.${shortfall}`;
+    toast(order.unfilledQuantity > 0 ? `${order.unfilledQuantity} requested units remain unfilled` : 'Relief request sent to the swarm');
+    await refresh();
   } catch (err) { $('#requestStatus').textContent = err.message; }
 });
 

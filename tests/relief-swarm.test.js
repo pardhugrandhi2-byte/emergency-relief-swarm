@@ -116,6 +116,20 @@ test('health and state APIs work', async () => { const {createApp}=await import(
 
 test('POST validation returns consistent 400 shape', async () => { const {createApp}=await import('../src/server.js'); const app=await createApp({forceMemory:true,disableBackgroundLoops:true}); const response=await supertest(app).post('/api/requests').send({campId:'',item:'water',quantity:-2,urgency:'high'}); assert.equal(response.status,400); assert.equal(response.body.error.code,'VALIDATION_ERROR'); assert.ok(response.body.error.requestId); });
 
+test('unknown relief camp returns a not found API error', async () => {
+  const { createApp } = await import('../src/server.js');
+  const app = await createApp({ forceMemory: true, disableBackgroundLoops: true });
+  const response = await supertest(app).post('/api/requests').send({
+    campId: 'unknown-camp',
+    item: 'water',
+    quantity: 100,
+    urgency: 'high'
+  });
+
+  assert.equal(response.status, 404);
+  assert.equal(response.body.error.code, 'NOT_FOUND');
+});
+
 test('SSE endpoint has streaming headers', async () => {
   const {createApp}=await import('../src/server.js');
   const app=await createApp({forceMemory:true,disableBackgroundLoops:true});
@@ -141,6 +155,31 @@ test('SSE endpoint has streaming headers', async () => {
 test('security headers and scenario endpoint work', async () => { const {createApp}=await import('../src/server.js'); const app=await createApp({forceMemory:true,disableBackgroundLoops:true}); const request=supertest(app); const head=await request.get('/healthz'); assert.ok(head.headers['x-content-type-options']); const scenario=await request.post('/api/scenario').send({scenario:'FLOOD'}); assert.equal(scenario.status,200); assert.equal(scenario.body.scenario,'FLOOD'); });
 
 test('full request flow creates a planned or held order', async () => { const {createApp}=await import('../src/server.js'); const app=await createApp({forceMemory:true,disableBackgroundLoops:true}); const response=await supertest(app).post('/api/requests').set('idempotency-key','full-flow').send({campId:'camp-tillamook',item:'water',quantity:100,urgency:'high'}); assert.equal(response.status,201); assert.ok(['PLANNED','IN_TRANSIT','HELD','FAILED'].includes(response.body.order.status)); });
+
+test('partial inventory reports the requested and unfilled quantities', async () => {
+  const { createApp } = await import('../src/server.js');
+  const app = await createApp({ forceMemory: true, disableBackgroundLoops: true });
+  const repo = app.locals.repo;
+  const suppliers = await repo.getAll('suppliers');
+
+  for (const supplier of suppliers) {
+    await repo.update('suppliers', supplier.id, {
+      inventory: { ...supplier.inventory, water: 30 }
+    });
+  }
+
+  const response = await supertest(app).post('/api/requests').send({
+    campId: 'camp-tillamook',
+    item: 'water',
+    quantity: 100,
+    urgency: 'high'
+  });
+
+  assert.equal(response.status, 201);
+  assert.equal(response.body.order.requestedQuantity, 100);
+  assert.equal(response.body.order.unfilledQuantity, 10);
+  assert.ok(response.body.order.timeline.some((event) => event.detail.includes('10 could not be sourced')));
+});
 
 test('static UI exposes accessibility, language, and voice controls', async () => {
   const { readFileSync } = await import('node:fs');

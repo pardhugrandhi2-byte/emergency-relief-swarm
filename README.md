@@ -56,6 +56,7 @@ flowchart LR
 | POST | `/api/admin/reset` | Guarded world reset |
 
 Errors use `{ "error": { "code", "message", "requestId" } }`. POST request relief calls accept `Idempotency-Key`.
+When inventory cannot cover a complete request, available stock is dispatched and the root order records `requestedQuantity` and `unfilledQuantity`; the order timeline and Orders view show the shortfall.
 
 ## Firestore schema
 

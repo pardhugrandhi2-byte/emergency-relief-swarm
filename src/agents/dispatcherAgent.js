@@ -39,7 +39,11 @@ export class DispatcherAgent {
   async createAndDispatchOrder({ campId, item, quantity, urgency, splitFromOrderId = null }) {
     const camp = await this.repo.getById('camps', campId);
     if (!camp) {
-      throw new Error(`Unknown camp: ${campId}`);
+      const error = new Error(`Unknown camp: ${campId}`);
+      error.status = 404;
+      error.code = 'NOT_FOUND';
+      error.expose = true;
+      throw error;
     }
 
     const orderId = `ord-${crypto.randomUUID().slice(0, 8)}`;
@@ -53,6 +57,8 @@ export class DispatcherAgent {
       campNodeId: camp.nodeId,
       item,
       quantity,
+      requestedQuantity: quantity,
+      unfilledQuantity: 0,
       urgency,
       priorityScore,
       status: ORDER_STATUS.REQUESTED,
@@ -104,6 +110,7 @@ export class DispatcherAgent {
     const [primaryAlloc, ...extraAllocs] = supplyResult.allocations;
     order.allocations = [primaryAlloc];
     order.quantity = primaryAlloc.quantity;
+    order.unfilledQuantity = supplyResult.remainingUnfilled;
     order.status = ORDER_STATUS.PLANNED;
     order.timeline.push(
       this._timelineEvent(
@@ -115,6 +122,15 @@ export class DispatcherAgent {
             : '')
       )
     );
+    if (supplyResult.remainingUnfilled > 0) {
+      order.timeline.push(
+        this._timelineEvent(
+          this.supplyAgent.name,
+          ORDER_STATUS.PLANNED,
+          `Partial fulfillment: ${supplyResult.allocatedQty} of ${order.requestedQuantity} requested ${item} reserved; ${supplyResult.remainingUnfilled} could not be sourced.`
+        )
+      );
+    }
     await this.repo.upsert('orders', order);
 
     // Spawn coordinated child leg orders for split allocations
@@ -154,6 +170,8 @@ export class DispatcherAgent {
       campNodeId: camp.nodeId,
       item,
       quantity: allocation.quantity,
+      requestedQuantity: allocation.quantity,
+      unfilledQuantity: 0,
       urgency,
       priorityScore,
       status: ORDER_STATUS.PLANNED,
